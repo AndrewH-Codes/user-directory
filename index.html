@@ -25,13 +25,16 @@
         <select hidden id="cityPicker">
             <option value="noFilter" selected>All Cities</option>
         </select>
+
+        <input hidden type="checkbox" id="showFavorites">
+        <label hidden for="showFavorites" id="showFavoritesLabel">Show Favorites Only</label>
     </div>
 
     <p id="status"></p>
 
     <ul id="userList"></ul>
 
-    <script src="main.js"></script>
+    <script type="module" src="main.js"></script>
 
 </body>
 </html>

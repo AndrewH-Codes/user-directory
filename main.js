@@ -1,32 +1,34 @@
+import { fetchUsers } from "./api.js";
+import { loadFavorites, saveFavorites } from "./storage.js";
+import { createUserCard, fillCityFilter } from "./display.js";
+
 const reloadUsersButton = document.getElementById("reloadUsersButton");
 const statusLine = document.getElementById("status");
 const userList = document.getElementById("userList");
 const searchInput = document.getElementById("searchInput");
 const optionPicker = document.getElementById("optionPicker");
 const cityPicker = document.getElementById("cityPicker");
+const showFavorites = document.getElementById("showFavorites");
+const showFavoritesLabel = document.getElementById("showFavoritesLabel");
 let users = [];
+let favorites = [];
 
-async function getUsers() {
+async function startUp(){
     try {
         statusLine.textContent = "Loading users...";
 
         reloadUsersButton.disabled = true;
         reloadUsersButton.hidden = true;
 
+        users = await fetchUsers();
 
-        const response = await fetch("https://jsonplaceholder.typicode.com/users");
-
-        if (!response.ok) {
-            throw new Error("Failed to retrieve users.");
-        }
-
-        users = await response.json();
-
+        favorites = loadFavorites();
+            
         citySearchFilterDisplay();
 
-        fillCityFilter();
-
         statusLine.textContent = users.length + " Users successfully loaded!";
+
+        fillCityFilter(users, cityPicker);
 
         searchInput.hidden = false;
 
@@ -34,7 +36,9 @@ async function getUsers() {
 
         cityPicker.hidden = false;
 
-        searchInput.value = "";
+        showFavorites.hidden = false;
+
+        showFavoritesLabel.hidden = false;
 
     } catch (error) {
         statusLine.textContent = "Failed to load users. Please try again."
@@ -44,8 +48,11 @@ async function getUsers() {
         cityPicker.hidden = true;
         reloadUsersButton.hidden = false;
         reloadUsersButton.disabled = false;
+        showFavorites.hidden = true;
+        showFavoritesLabel.hidden = true;
         users = [];
         console.log(error);
+
     }
 }
 
@@ -55,6 +62,12 @@ function citySearchFilterDisplay() {
     let filteredUsers = users.filter((user) => {
         return user.name.toLowerCase().includes(searchTerm);
     });
+
+    if (showFavorites.checked){
+        filteredUsers = filteredUsers.filter((user) => {
+            return favorites.includes(user.id);
+        })
+    }
 
     userList.innerHTML = "";
 
@@ -70,15 +83,15 @@ function citySearchFilterDisplay() {
 
     if (option === "nameA-Z"){
 
-        filteredUsers = filteredUsers.sort((a,b) => a.name.localeCompare(b.name));
+        filteredUsers.sort((a,b) => a.name.localeCompare(b.name));
         
     } else if (option === "nameZ-A"){
 
-        filteredUsers = filteredUsers.sort((a,b) => b.name.localeCompare(a.name));
+        filteredUsers.sort((a,b) => b.name.localeCompare(a.name));
 
     } else if (option === "cityA-Z"){
 
-        filteredUsers = filteredUsers.sort((a,b) => a.address.city.localeCompare(b.address.city));
+        filteredUsers.sort((a,b) => a.address.city.localeCompare(b.address.city));
 
     } 
 
@@ -89,56 +102,24 @@ function citySearchFilterDisplay() {
     }
 
     filteredUsers.forEach(user => {
-        userInfo(user);
+        createUserCard(favorites, userList, user, () => toggleFavorite(user.id));
     });
-
-
 }
 
-function userInfo(user) {
-    const listItem = document.createElement("li"); 
-
-    listItem.classList.add("user-card");
-
-    listHelper("h3", user.name, listItem);
-
-    listHelper("p", "Email: " + user.email, listItem);
-
-    listHelper("p", "Phone: " + user.phone, listItem);
-
-    listHelper("p", "Company: " + user.company.name, listItem);
-
-    listHelper("p", "Website: " + user.website, listItem);
-
-    listHelper("p", "Address: " + user.address.street + ", " + user.address.suite + ", " + user.address.city + " " + user.address.zipcode, listItem);
-
-    userList.appendChild(listItem);
+function toggleFavorite(id){
+    if (!favorites.includes(id)){
+        favorites.push(id);
+    } 
+    else {
+        favorites = favorites.filter(favorite => favorite !== id);
+    }
+    saveFavorites(favorites);
+    citySearchFilterDisplay();
 }
 
-function listHelper(type, content, listItem){
-    const newElement = document.createElement(type);
-    newElement.textContent = content;
-    listItem.appendChild(newElement);
-}
-
-function fillCityFilter() {
-    const cities = users.map(user => user.address.city);
-
-    cities.sort();
-
-    const uniqueCities = [...new Set(cities)];
-
-    uniqueCities.forEach(city => {
-        const cityItem = document.createElement("option");
-        cityItem.value = city;
-        cityItem.textContent = city;
-        cityPicker.appendChild(cityItem);
-    })
-}
-
-
-getUsers();
-reloadUsersButton.addEventListener("click", getUsers);
+startUp();
+reloadUsersButton.addEventListener("click", startUp);
 searchInput.addEventListener("input", citySearchFilterDisplay);
 optionPicker.addEventListener("change", citySearchFilterDisplay);
 cityPicker.addEventListener("change", citySearchFilterDisplay);
+showFavorites.addEventListener("change", citySearchFilterDisplay);
